@@ -3,6 +3,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from "crypto";
 import { promisify } from "util";
+import { findUser } from "@/lib/db";
 
 const scryptAsync = promisify(scrypt) as (
   password: string,
@@ -84,5 +85,9 @@ export async function getCurrentUserId() {
   const token = (await cookies()).get(COOKIE_NAME)?.value;
   if (!token) return null;
   await io(); // 만료 시간 비교(Date.now)는 요청 시점에 수행
-  return decode(token)?.userId ?? null;
+  const userId = decode(token)?.userId;
+  if (!userId) return null;
+  // 쿠키가 유효해도 DB에 없는 사용자(삭제됨, DB 교체 등)는 로그아웃 상태로 취급
+  const user = await findUser(userId);
+  return user?.id ?? null;
 }

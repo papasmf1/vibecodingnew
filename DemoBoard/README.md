@@ -14,13 +14,16 @@ npm install
 npm run dev   # http://localhost:3000
 ```
 
-`.env.local` 에 `SESSION_SECRET` 을 설정하세요 (운영 환경에서는 필수).
+환경 변수 (git 에는 포함되지 않음):
+- `.env` – `DATABASE_URL` (Neon PostgreSQL 접속 문자열)
+- `.env.local` – `SESSION_SECRET` (운영 환경에서는 필수)
 
 ## 데이터
-`data/db.json` 파일에 사용자와 게시글이 저장됩니다 (git 에는 포함되지 않음).
+Neon PostgreSQL 에 저장합니다 (`@neondatabase/serverless`).
+`users`, `posts` 테이블은 첫 요청 때 자동으로 만들어집니다.
 
 ## 구조
-- `src/lib/db.ts` – JSON 파일 저장소
+- `src/lib/db.ts` – Neon PostgreSQL 쿼리
 - `src/lib/session.ts` – 비밀번호 해시, 세션 쿠키
 - `src/app/actions/` – 인증·게시글 Server Actions
 - `src/app/board/` – 게시판 페이지
