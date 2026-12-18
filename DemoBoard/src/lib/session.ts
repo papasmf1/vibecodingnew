@@ -3,7 +3,7 @@ import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from "crypto";
 import { promisify } from "util";
-import { findUser } from "@/lib/db";
+import { findUser, getOrCreateSetting } from "@/lib/db";
 
 const scryptAsync = promisify(scrypt) as (
   password: string,
@@ -14,13 +14,22 @@ const scryptAsync = promisify(scrypt) as (
 const COOKIE_NAME = "demoboard_session";
 const MAX_AGE = 60 * 60 * 24 * 7; // 7일
 
+/**
+ * 세션 서명 키.
+ * SESSION_SECRET 환경 변수가 있으면 그것을 쓰고, 없으면 무작위 키를 만들어
+ * 데이터베이스(app_settings)에 저장해 두고 모든 서버 인스턴스가 함께 쓴다.
+ */
+let secretPromise: Promise<string> | null = null;
 function getSecret() {
   const secret = process.env.SESSION_SECRET;
-  if (secret) return secret;
-  if (process.env.NODE_ENV === "production") {
-    throw new Error("SESSION_SECRET 환경 변수를 설정하세요.");
-  }
-  return "dev-only-insecure-secret-change-me";
+  if (secret) return Promise.resolve(secret);
+  secretPromise ??= getOrCreateSetting("session_secret", () => randomBytes(32).toString("hex")).catch(
+    (err) => {
+      secretPromise = null; // 실패하면 다음 요청에서 다시 시도
+      throw err;
+    },
+  );
+  return secretPromise;
 }
 
 /* ---------- 비밀번호 해시 (scrypt) ---------- */
@@ -41,19 +50,19 @@ export async function verifyPassword(password: string, salt: string, hash: strin
 
 type SessionPayload = { userId: string; exp: number };
 
-function sign(value: string) {
-  return createHmac("sha256", getSecret()).update(value).digest("base64url");
+async function sign(value: string) {
+  return createHmac("sha256", await getSecret()).update(value).digest("base64url");
 }
 
-function encode(payload: SessionPayload) {
+async function encode(payload: SessionPayload) {
   const body = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  return `${body}.${sign(body)}`;
+  return `${body}.${await sign(body)}`;
 }
 
-function decode(token: string): SessionPayload | null {
+async function decode(token: string): Promise<SessionPayload | null> {
   const [body, sig] = token.split(".");
   if (!body || !sig) return null;
-  const expected = Buffer.from(sign(body));
+  const expected = Buffer.from(await sign(body));
   const actual = Buffer.from(sig);
   if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) return null;
   try {
@@ -67,7 +76,7 @@ function decode(token: string): SessionPayload | null {
 
 export async function createSession(userId: string) {
   const exp = Date.now() + MAX_AGE * 1000;
-  (await cookies()).set(COOKIE_NAME, encode({ userId, exp }), {
+  (await cookies()).set(COOKIE_NAME, await encode({ userId, exp }), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -85,7 +94,7 @@ export async function getCurrentUserId() {
   const token = (await cookies()).get(COOKIE_NAME)?.value;
   if (!token) return null;
   await io(); // 만료 시간 비교(Date.now)는 요청 시점에 수행
-  const userId = decode(token)?.userId;
+  const userId = (await decode(token))?.userId;
   if (!userId) return null;
   // 쿠키가 유효해도 DB에 없는 사용자(삭제됨, DB 교체 등)는 로그아웃 상태로 취급
   const user = await findUser(userId);

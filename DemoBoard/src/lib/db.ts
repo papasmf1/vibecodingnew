@@ -47,6 +47,11 @@ function ensureSchema() {
         created_at TIMESTAMPTZ  NOT NULL DEFAULT now(),
         updated_at TIMESTAMPTZ  NOT NULL DEFAULT now()
       )`;
+    await sql`
+      CREATE TABLE IF NOT EXISTS app_settings (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )`;
   })().catch((err) => {
     schemaReady = null; // 실패하면 다음 요청에서 다시 시도
     throw err;
@@ -74,6 +79,21 @@ const toPost = (r: Row): Post => ({
   createdAt: iso(r.created_at),
   updatedAt: iso(r.updated_at),
 });
+
+/* ---------- App settings ---------- */
+
+/**
+ * key 에 저장된 값을 돌려준다. 없으면 createValue() 로 만들어 저장한다.
+ * 여러 서버 인스턴스가 동시에 호출해도 처음 저장된 값 하나만 쓰인다.
+ */
+export async function getOrCreateSetting(key: string, createValue: () => string) {
+  await ensureSchema();
+  await sql`
+    INSERT INTO app_settings (key, value) VALUES (${key}, ${createValue()})
+    ON CONFLICT (key) DO NOTHING`;
+  const rows = await sql`SELECT value FROM app_settings WHERE key = ${key}`;
+  return rows[0].value as string;
+}
 
 /* ---------- Users ---------- */
 

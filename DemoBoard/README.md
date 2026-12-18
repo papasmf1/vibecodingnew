@@ -16,11 +16,13 @@ npm run dev   # http://localhost:3000
 
 환경 변수 (git 에는 포함되지 않음):
 - `.env` – `DATABASE_URL` (Neon PostgreSQL 접속 문자열)
-- `.env.local` – `SESSION_SECRET` (운영 환경에서는 필수)
+- `.env.local` – `SESSION_SECRET` (선택. 없으면 무작위 키를 만들어 DB의 `app_settings` 테이블에 저장해 사용)
+
+Vercel 에 배포할 때는 `DATABASE_URL` 만 설정하면 됩니다.
 
 ## 데이터
 Neon PostgreSQL 에 저장합니다 (`@neondatabase/serverless`).
-`users`, `posts` 테이블은 첫 요청 때 자동으로 만들어집니다.
+`users`, `posts`, `app_settings` 테이블은 첫 요청 때 자동으로 만들어집니다.
 
 ## 구조
 - `src/lib/db.ts` – Neon PostgreSQL 쿼리
