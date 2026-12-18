@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Bomb, Pause, Play, RotateCcw } from "lucide-react";
+import { Bomb, Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -41,6 +41,7 @@ const CONTROLS: [string, string][] = [
   ["공중 기총", "Z · J · Space"],
   ["지상 폭탄", "X · K"],
   ["일시정지", "P · Esc"],
+  ["소리 켜기/끄기", "M"],
   ["시작", "Enter"],
 ];
 
@@ -54,7 +55,9 @@ export function GameShell() {
     stage: 1,
     status: "title",
     bossHp: null,
+    power: 2,
   });
+  const [muted, setMuted] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -69,6 +72,9 @@ export function GameShell() {
       }
     }, hi);
     gameRef.current = game;
+    if (process.env.NODE_ENV === "development") {
+      (window as unknown as { __skylance?: Game }).__skylance = game;
+    }
 
     let raf = 0;
     let last = performance.now();
@@ -88,6 +94,16 @@ export function GameShell() {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      game.sound.unlock();
+
+      if (e.code === "KeyM") {
+        setMuted((m) => {
+          const next = !m;
+          game.sound.setMuted(next);
+          return next;
+        });
+        return;
+      }
 
       if (e.code === "Enter") {
         if (game.status === "title" || game.status === "gameover") game.newGame();
@@ -140,6 +156,7 @@ export function GameShell() {
   const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const game = gameRef.current;
     if (!game || game.status !== "playing") return;
+    game.sound.unlock();
     e.currentTarget.setPointerCapture(e.pointerId);
     game.input.pointer = toCanvas(e);
   };
@@ -151,14 +168,23 @@ export function GameShell() {
     if (gameRef.current) gameRef.current.input.pointer = null;
   };
 
-  const start = () => gameRef.current?.newGame();
+  const start = () => {
+    gameRef.current?.sound.unlock();
+    gameRef.current?.newGame();
+  };
+  const toggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    gameRef.current?.sound.unlock();
+    gameRef.current?.sound.setMuted(next);
+  };
   const pause = () => gameRef.current?.togglePause();
   const bomb = () => gameRef.current?.requestBomb();
 
   const showOverlay = hud.status !== "playing";
 
   return (
-    <div className="flex w-full flex-col items-center gap-6 lg:flex-row lg:items-start lg:justify-center">
+    <div className="flex w-full flex-col items-center gap-6 xl:flex-row xl:items-start xl:justify-center">
       {/* 게임 화면 */}
       <div
         className="relative shrink-0 overflow-hidden rounded-xl border border-border shadow-2xl shadow-cyan-500/10"
@@ -183,6 +209,10 @@ export function GameShell() {
               {hud.score.toLocaleString()}
             </div>
           </div>
+          <div className="text-center">
+            <div className="text-[10px] text-yellow-300">POWER</div>
+            <div className="text-base font-bold tabular-nums">×{hud.power}</div>
+          </div>
           <div className="text-right">
             <div className="text-[10px] text-amber-300">HI-SCORE</div>
             <div className="text-base font-bold tabular-nums">
@@ -191,7 +221,7 @@ export function GameShell() {
           </div>
         </div>
         {hud.bossHp !== null && (
-          <div className="pointer-events-none absolute inset-x-6 top-14">
+          <div className="pointer-events-none absolute inset-x-24 top-14">
             <div className="mb-1 font-mono text-[10px] tracking-widest text-red-300">
               FORTRESS CORE
             </div>
@@ -273,7 +303,7 @@ export function GameShell() {
 
       {/* 모바일 폭탄 버튼 */}
       {hud.status === "playing" && (
-        <div className="flex w-full max-w-[480px] gap-2 lg:hidden">
+        <div className="flex w-full max-w-[800px] gap-2 xl:hidden">
           <Button size="lg" variant="secondary" className="flex-1" onClick={pause}>
             <Pause /> 일시정지
           </Button>
@@ -284,7 +314,7 @@ export function GameShell() {
       )}
 
       {/* 사이드 패널 */}
-      <Card className="w-full max-w-[480px] lg:w-72">
+      <Card className="w-full max-w-[800px] xl:w-72">
         <CardHeader>
           <CardTitle className="font-mono tracking-widest">SKYLANCE</CardTitle>
           <CardDescription>종스크롤 슈팅 · 공대공 / 공대지</CardDescription>
@@ -293,6 +323,7 @@ export function GameShell() {
           <div className="flex flex-wrap gap-2">
             <Badge variant="secondary">STAGE {hud.stage}</Badge>
             <Badge variant="outline">LIVES {hud.lives}</Badge>
+            <Badge className="bg-yellow-500/90 text-black">POWER ×{hud.power}</Badge>
             {hud.bossHp !== null && <Badge variant="destructive">BOSS</Badge>}
           </div>
 
@@ -315,17 +346,26 @@ export function GameShell() {
             <h3 className="mb-2 font-medium">플레이 팁</h3>
             <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
               <li>기체 앞의 조준점이 빨갛게 변하면 지상 목표물을 폭격할 수 있습니다.</li>
-              <li>레이더 기지는 1,000점 보너스 목표입니다.</li>
+              <li>
+                <b className="text-yellow-400">P 캡슐</b>을 먹으면 탄이 2 → 4 → 8 → 16발로
+                늘어납니다. 최대치에서 먹으면 2,000점, 격추되면 한 단계 내려갑니다.
+              </li>
+              <li>레이더 기지는 1,000점 보너스 목표이며 반드시 P 캡슐을 떨어뜨립니다.</li>
               <li>스테이지 끝의 공중 요새는 폭탄으로만 파괴됩니다. 포탑부터 노리세요.</li>
               <li>20,000점마다 기체가 1대 늘어납니다.</li>
             </ul>
           </div>
 
-          {hud.status === "playing" && (
-            <Button variant="outline" className="hidden lg:inline-flex" onClick={pause}>
-              <Pause /> 일시정지
+          <div className="flex gap-2">
+            <Button variant="outline" className="flex-1" onClick={toggleMute}>
+              {muted ? <VolumeX /> : <Volume2 />} {muted ? "소리 꺼짐" : "소리 켜짐"}
             </Button>
-          )}
+            {hud.status === "playing" && (
+              <Button variant="outline" className="hidden flex-1 xl:inline-flex" onClick={pause}>
+                <Pause /> 일시정지
+              </Button>
+            )}
+          </div>
         </CardContent>
       </Card>
     </div>

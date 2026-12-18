@@ -35,7 +35,10 @@ function noise2(x: number, y: number): number {
 }
 
 function riverCenter(row: number) {
-  return 7 + Math.sin(row * 0.07) * 3.5 + Math.sin(row * 0.019 + 2) * 2.5;
+  const k = COLS / 15;
+  return (
+    COLS / 2 - 0.5 + (Math.sin(row * 0.07) * 3.5 + Math.sin(row * 0.019 + 2) * 2.5) * k
+  );
 }
 
 function riverOn(row: number) {

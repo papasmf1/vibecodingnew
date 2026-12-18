@@ -211,6 +211,38 @@ export function drawCrater(ctx: Ctx, x: number, y: number, r: number) {
   ctx.fillRect(x - r * 0.6, y - 2, r * 0.5, 3);
 }
 
+/** 파워업 캡슐 */
+export function drawItem(ctx: Ctx, x: number, y: number, t: number) {
+  const glow = 0.5 + Math.sin(t * 10) * 0.5;
+  ctx.fillStyle = `rgba(255,214,0,${0.25 + glow * 0.25})`;
+  ctx.beginPath();
+  ctx.arc(x, y, 17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(Math.sin(t * 3) * 0.3);
+  ctx.fillStyle = "#c62828";
+  ctx.beginPath();
+  ctx.roundRect(-12, -9, 24, 18, 9);
+  ctx.fill();
+  ctx.fillStyle = "#ffd600";
+  ctx.beginPath();
+  ctx.roundRect(-12, -9, 12, 18, [9, 0, 0, 9]);
+  ctx.fill();
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(-12, -9, 24, 18, 9);
+  ctx.stroke();
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 12px ui-monospace, monospace";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("P", 0, 1);
+  ctx.textBaseline = "alphabetic";
+  ctx.restore();
+}
+
 export function drawReticle(ctx: Ctx, x: number, y: number, t: number, locked: boolean) {
   const s = 11 + (locked ? Math.sin(t * 20) * 2 : 0);
   ctx.strokeStyle = locked ? "#ff3d3d" : "rgba(255,255,255,0.8)";

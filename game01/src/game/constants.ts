@@ -1,6 +1,6 @@
 /** 논리 해상도 (캔버스 내부 픽셀) */
-export const W = 480;
-export const H = 640;
+export const W = 800;
+export const H = 600;
 
 /** 지형 타일 크기 */
 export const TILE = 32;
